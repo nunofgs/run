@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/tetratelabs/wazero"
@@ -161,40 +162,28 @@ func (w *worker) await(promise uint64) uint64 {
 	}
 }
 
-type rejection struct {
-	promise uint64
-	order   int
-}
+type rejection struct{ id, promise uint64 }
 
 // Holding the promise keeps its identity from being reused by a later object.
 func (w *worker) trackRejection(promise, reason uint64, handled bool) {
 	w.drop(reason)
 	id := w.call("qjs_get_value_ptr", promise)
-	if handled {
-		w.drop(promise)
-		if r, ok := w.rejections[id]; ok {
-			delete(w.rejections, id)
-			w.drop(r.promise)
-		}
+	if !handled {
+		w.rejections = append(w.rejections, rejection{id, promise})
 		return
 	}
-	if w.rejections == nil {
-		w.rejections = map[uint64]rejection{}
+	w.drop(promise)
+	i := slices.IndexFunc(w.rejections, func(r rejection) bool { return r.id == id })
+	if i >= 0 {
+		w.drop(w.rejections[i].promise)
+		w.rejections = slices.Delete(w.rejections, i, i+1)
 	}
-	w.rejectionCount++
-	w.rejections[id] = rejection{promise, w.rejectionCount}
 }
 
 // Wait until the source completes, since it can still handle a rejection late.
 func (w *worker) checkRejections() {
-	var first rejection
-	for _, r := range w.rejections {
-		if first.order == 0 || r.order < first.order {
-			first = r
-		}
-	}
-	if first.order != 0 {
-		panic(w.dump(w.handle("qjs_promise_result", first.promise), true))
+	if len(w.rejections) != 0 {
+		panic(w.dump(w.handle("qjs_promise_result", w.rejections[0].promise), true))
 	}
 }
 

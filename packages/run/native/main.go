@@ -571,9 +571,8 @@ type worker struct {
 	issuedSync    int
 	issuedBridge  int
 
-	pending        map[string]deferred
-	rejections     map[uint64]rejection // Unhandled, keyed by promise identity.
-	rejectionCount int
+	pending    map[string]deferred
+	rejections []rejection // Unhandled, oldest first.
 
 	outSeq                                  int
 	attempts, requests, responses, sequence int
