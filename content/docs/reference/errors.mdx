@@ -21,8 +21,9 @@ try {
 
 ## Guest source failures
 
-Uncaught guest evaluation failures, including syntax errors and thrown values,
-use `RUN_USER_SOURCE_ERROR`. This identifies where the error came from; it does
+Uncaught guest evaluation failures, including syntax errors, thrown values, and
+promise rejections still unhandled when the source completes, use
+`RUN_USER_SOURCE_ERROR`. This identifies where the error came from; it does
 not guarantee that retrying will succeed or fail. Inspect the source, inputs,
 and resource limits before choosing a retry policy.
 

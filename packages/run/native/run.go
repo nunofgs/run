@@ -121,6 +121,7 @@ func (w *worker) run() (value string, problem *failure) {
 		promise = w.checked(w.get(w.global, "__runResult"), true)
 	}
 	result := w.await(promise)
+	w.checkRejections()
 	if w.SourceType == "module" {
 		result = w.undefined
 	}
@@ -157,6 +158,43 @@ func (w *worker) await(promise uint64) uint64 {
 			w.send("bridge-idle", fields{"requestCount": w.requests, "responseCount": w.responses})
 		}
 		w.settle(w.receive(false))
+	}
+}
+
+type rejection struct {
+	promise uint64
+	order   int
+}
+
+// Holding the promise keeps its identity from being reused by a later object.
+func (w *worker) trackRejection(promise, reason uint64, handled bool) {
+	w.drop(reason)
+	id := w.call("qjs_get_value_ptr", promise)
+	if handled {
+		w.drop(promise)
+		if r, ok := w.rejections[id]; ok {
+			delete(w.rejections, id)
+			w.drop(r.promise)
+		}
+		return
+	}
+	if w.rejections == nil {
+		w.rejections = map[uint64]rejection{}
+	}
+	w.rejectionCount++
+	w.rejections[id] = rejection{promise, w.rejectionCount}
+}
+
+// Wait until the source completes, since it can still handle a rejection late.
+func (w *worker) checkRejections() {
+	var first rejection
+	for _, r := range w.rejections {
+		if first.order == 0 || r.order < first.order {
+			first = r
+		}
+	}
+	if first.order != 0 {
+		panic(w.dump(w.handle("qjs_promise_result", first.promise), true))
 	}
 }
 

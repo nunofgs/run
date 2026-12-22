@@ -537,7 +537,8 @@ Runtime failures extend `RunError` and expose a stable `code`:
 - `RUN_PROTOCOL_ERROR` indicates malformed, tampered, expired, or divergent
   continuation state. Do not retry unchanged input.
 - `RUN_USER_SOURCE_ERROR` identifies uncaught guest evaluation failures, including
-  syntax errors and thrown values. Guest-authored `code` properties are replaced;
+  syntax errors, thrown values, and promise rejections still unhandled when the
+  source completes. Guest-authored `code` properties are replaced;
   trusted host and runtime codes are preserved.
 - `RUN_HOST_FUNCTION_ERROR` comes from capability lookup or host function
   execution.

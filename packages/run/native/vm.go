@@ -110,8 +110,8 @@ func instantiateGuest(ctx context.Context, r wazero.Runtime) (*runtimeOwner, err
 		o.current(ctx, mod).check()
 		return 0
 	}).Export("host_interrupt").
-		NewFunctionBuilder().WithFunc(func(ctx context.Context, mod api.Module, _, _, _ uint32) {
-		o.current(ctx, mod)
+		NewFunctionBuilder().WithFunc(func(ctx context.Context, mod api.Module, promise, reason, handled uint32) {
+		o.current(ctx, mod).trackRejection(uint64(promise), uint64(reason), handled != 0)
 	}).Export("host_promise_rejection").
 		NewFunctionBuilder().WithFunc(func(ctx context.Context, mod api.Module, base, name uint32) uint32 {
 		return o.current(ctx, mod).normalize(base, name)
@@ -200,6 +200,7 @@ func (w *worker) configureVM() {
 	w.call("qjs_set_memory_limit", uint64(w.Options.MemoryLimitBytes))
 	w.call("qjs_set_max_stack_size", uint64(min(512<<10, w.Options.MaxStackSizeBytes)))
 	w.call("qjs_set_interrupt_handler", 1)
+	w.call("qjs_set_promise_rejection_handler", 1)
 	if w.ModuleLoader {
 		w.call("qjs_set_module_loader", 1)
 	}

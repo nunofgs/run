@@ -178,6 +178,26 @@ func TestGuestAndTrustedErrors(t *testing.T) {
 	s.failure("RUN_HOST_FUNCTION_ERROR")
 }
 
+func TestUnhandledRejections(t *testing.T) {
+	for _, code := range []string{
+		`async function main(){throw new Error('first')};main();Promise.reject(new Error('second'));return 1`,
+		`Promise.resolve().then(()=>{throw new Error('first')})`,
+	} {
+		got := start(t, request(code)).expect("result", fields{"success": false})
+		if e := got["error"].(map[string]any); e["code"] != "RUN_USER_SOURCE_ERROR" || e["message"] != "first" {
+			t.Fatalf("unexpected error: %v", e)
+		}
+	}
+	for _, code := range []string{
+		`Promise.reject(new Error('caught')).catch(()=>{});return 1`,
+		`const p=Promise.reject(new Error('late'));await Promise.resolve();try{await p}catch{};return 1`,
+		`await Promise.allSettled([Promise.reject(1),Promise.reject(2)]);return 1`,
+		`for(let i=0;i<1000;i++){const p=Promise.reject(i);await 0;await p.catch(()=>{})};return 1`,
+	} {
+		start(t, request(code)).expect("result", fields{"success": true, "valueJson": "[1]"})
+	}
+}
+
 func TestCancel(t *testing.T) {
 	s := start(t, request(`try{await tools.a()}finally{console.error('not expected')}`))
 	s.expect("host-function-request", nil)
