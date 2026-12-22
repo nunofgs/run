@@ -175,6 +175,38 @@ describe('run', () => {
     );
   });
 
+  it.each([
+    [`(1).toLocaleString('en-US', { style: 'currency' })`, 'style'],
+    [
+      `new Date(0).toLocaleString('en-US', { timeZone: 'Asia/Tokyo' })`,
+      'timeZone',
+    ],
+    [`new Date(0).toLocaleDateString('en-US', { month: 'long' })`, 'month'],
+    [`new Date(0).toLocaleTimeString('en-US', { hour12: false })`, 'hour12'],
+  ])('rejects unsupported locale options: %s', async (expression, option) => {
+    await expect(run({ source: `return ${expression}` })).rejects.toMatchObject(
+      {
+        code: 'RUN_USER_SOURCE_ERROR',
+        message: expect.stringContaining(`"${option}" option`),
+      },
+    );
+  });
+
+  it('formats locale strings without unsupported options', async () => {
+    await expect(
+      run({
+        source: `return [
+          (1.5).toLocaleString(),
+          (1.5).toLocaleString('en-US', { style: undefined }),
+          new Date(0).toLocaleString('en-US', { timeZone: 'UTC' }),
+        ]`,
+      }),
+    ).resolves.toEqual({
+      status: 'completed',
+      value: ['1.5', '1.5', '01/01/1970, 12:00:00 AM'],
+    });
+  });
+
   it('invalidates context in detached async work after host function settlement', async () => {
     const detachedGate = createPromiseWithResolvers<null>();
     const detachedContext = createPromiseWithResolvers<unknown>();

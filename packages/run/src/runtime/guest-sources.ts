@@ -236,6 +236,26 @@ const HARDENING_SOURCE = `
     configurable: false,
   });
 
+  // QuickJS has no Intl and silently ignores these options.
+  for (const [prototype, names] of [
+    [Number.prototype, ['toLocaleString']],
+    [Date.prototype, ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString']],
+  ]) {
+    for (const name of names) {
+      const original = prototype[name];
+      prototype[name] = {
+        [name](_locales, options) {
+          for (const key of Object.keys(options ?? {})) {
+            // Dates always format as UTC.
+            if (options[key] === undefined || (key === 'timeZone' && options[key] === 'UTC')) continue;
+            throw new TypeError(name + '() does not support the "' + key + '" option.');
+          }
+          return original.call(this);
+        },
+      }[name];
+    }
+  }
+
   const g = globalThis;
   const toFreeze = [
     Object, Object.prototype,
